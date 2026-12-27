@@ -1,6 +1,7 @@
-# Mülkrehberim Reels otomatik paylaşım
+# Mülkrehberim Reels paylaşımı (yalnız sizin seçtiğiniz gün)
 
-- Panel (Instagram → Mülkrehberim → Paylaşıma hazır): her video için **Onayla** (sıraya girer) ya da **Hemen paylaş**.
-- `reels.json`: yalnız onaylanan Reels'ler. GitHub Actions her 15 dk çalışır; `paylas.py` içindeki `SAATLER` (TR, varsayılan her gün 19:30) gelince sıradaki onaylı Reels'i paylaşır.
-- Durdurmak: `paylas.py` içinde `DURDUR = True`. Atlamak: kaydına `"beklet": true`.
-- Anahtar: `anahtar-kaydet.command` (çift tıkla; anahtar GitHub Secrets'e gider, dosyaya yazılmaz). Sayfa anahtarı ~60 günde biter.
+- Otomatik sıra YOK. Panel (Instagram → Mülkrehberim → İçerikler) her videoda: **Bugün**, **Yarın**, **Tarih seç** ya da **Hemen paylaş**.
+- Tarih verilen video `reels.json`'a o tarih ve saatle (varsayılan 19:30) yazılır; GitHub Actions her 15 dk bakar, günü ve saati gelince paylaşır. Tarihsiz video asla kendiliğinden paylaşılmaz.
+- Plan kaldırılırsa kayıt silinir. Hata olursa en çok 3 kez denenir.
+- Durdurmak: `paylas.py` içinde `DURDUR = True`.
+- Anahtar: `anahtar-kaydet.command` (çift tıkla; anahtar GitHub Secrets'e gider). Sayfa anahtarı ~60 günde biter.

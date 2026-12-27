@@ -1,7 +1,8 @@
 """Mülkrehberim Instagram otomatik Reels paylaşımı.
 
-GitHub Actions her 15 dk çalıştırır; saati gelmiş ve o gün henüz yapılmamış dilimde
-reels.json içindeki ilk paylaşılmamış Reels'i yayınlar, sonucu reels.json + durum.json'a yazar.
+OTOMATİK SIRA YOK: yalnız panelde tarih verilen Reels paylaşılır.
+GitHub Actions her 15 dk çalıştırır; reels.json'da "tarih" alanı bugün olan ve saati ("saat", varsayılan 19:30)
+gelmiş Reels'i yayınlar. Tarihsiz kayıt asla kendiliğinden paylaşılmaz. "Hemen paylaş" = HEDEF ile tek seferlik.
 
 GitHub Secrets:
   IG_USER_ID  Instagram işletme hesabı kimliği
@@ -38,9 +39,13 @@ def istek(yol, veri=None, yontem="GET"):
 def tek():
     kuyruk = json.load(open(KUYRUK, encoding="utf8"))
     hedef = os.environ.get("HEDEF")
-    sira = next((k for k in kuyruk if (k["id"] == hedef if hedef else not k.get("paylasildi") and not k.get("beklet"))), None)
+    if not hedef:
+        print("Hedef verilmedi; otomatik sıra kapalı, hiçbir şey paylaşılmadı."); return
+    sira = next((k for k in kuyruk if k["id"] == hedef), None)
     if not sira:
-        print("Kuyrukta paylaşılacak Reels kalmadı."); return
+        print("Hedef bulunamadı:", hedef); return
+    if sira.get("paylasildi"):
+        print("Bu Reels zaten paylaşıldı:", hedef); return
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     kok = os.environ.get("GORSEL_KOK") or f"https://raw.githubusercontent.com/{repo}/main"
     url = lambda g: f"{kok}/{urllib.parse.quote(g)}"
@@ -71,20 +76,27 @@ def tek():
 
 
 def otomatik():
+    """Panelde tarihi bugün olan, saati gelmiş, paylaşılmamış Reels'leri paylaşır (her çalıştırmada en çok biri)."""
     if DURDUR:
         print("Otomatik paylaşım durduruldu (DURDUR=True)."); return
     simdi = datetime.now(timezone.utc) + timedelta(hours=3)
-    if simdi.date() < datetime.strptime(BASLANGIC, "%Y-%m-%d").date():
-        print("Başlangıç günü gelmedi."); return
+    bugun = f"{simdi:%Y-%m-%d}"
+    kuyruk = json.load(open(KUYRUK, encoding="utf8"))
+    def saati_geldi(k):
+        s, d = (int(x) for x in (k.get("saat") or "%02d:%02d" % SAATLER[0]).split(":"))
+        return simdi >= simdi.replace(hour=s, minute=d, second=0, microsecond=0)
+    aday = [k for k in kuyruk if k.get("tarih") == bugun and not k.get("paylasildi") and not k.get("beklet") and saati_geldi(k)]
+    if not aday:
+        print("Bugün için saati gelmiş planlı Reels yok."); return
     durum = json.load(open(DURUM, encoding="utf8")) if os.path.exists(DURUM) else {}
-    for s, d in SAATLER:  # GitHub zamanlayıcısı gecikebilir: saati geçmişse gün içinde ne zaman çalışırsa paylaşır
-        anahtar = f"{simdi:%Y-%m-%d} {s:02d}:{d:02d}"
-        if simdi < simdi.replace(hour=s, minute=d, second=0, microsecond=0) or durum.get(anahtar):
-            continue
-        print("Dilim:", anahtar)
-        durum[anahtar] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        json.dump(durum, open(DURUM, "w", encoding="utf8"), ensure_ascii=False, indent=1)  # hata olsa da tekrar denemesin
-        tek()
+    aday = [k for k in aday if durum.get(f"{k['id']} deneme", 0) < 3]  # hata verirse en çok 3 kez dener
+    if not aday:
+        print("Planlı Reels 3 kez denendi, paylaşılamadı; panelden kontrol edin."); return
+    durum[f"{aday[0]['id']} deneme"] = durum.get(f"{aday[0]['id']} deneme", 0) + 1
+    json.dump(durum, open(DURUM, "w", encoding="utf8"), ensure_ascii=False, indent=1)
+    os.environ["HEDEF"] = aday[0]["id"]
+    print("Planlı:", aday[0]["id"], bugun, aday[0].get("saat", ""))
+    tek()
 
 
 if __name__ == "__main__":
