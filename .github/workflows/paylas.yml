@@ -1,8 +1,6 @@
 name: Mülkrehberim Reels paylaşımı
 
 on:
-  schedule:
-    - cron: "7,22,37,52 * * * *"  # her 15 dk; paylas.py saati gelmiş dilimi paylaşır
   workflow_dispatch:
     inputs:
       kuru:
@@ -35,7 +33,7 @@ jobs:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           KURU: ${{ github.event.inputs.kuru || '0' }}
           HEDEF: ${{ github.event.inputs.hedef }}
-          TUR: ${{ github.event_name == 'schedule' && 'otomatik' || github.event.inputs.tur }}
+          TUR: ${{ github.event.inputs.tur }}
         run: python3 paylas.py
       - name: Kuyruğu güncelle
         run: |
